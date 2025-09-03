@@ -1,0 +1,122 @@
+
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../node_modules/.prisma/client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+// --- Modèle pour l'utilisateur ---
+model User {
+  id        String    @id @default(cuid())
+  email     String    @unique
+  password  String
+  firstName String?
+  lastName  String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  
+  // Relation One-to-Many: Un utilisateur peut avoir plusieurs projets
+  projects Project[]
+}
+
+// --- Modèle pour le projet ---
+model Project {
+  id          String      @id @default(cuid())
+  name        String
+  description String?      // La description est optionnelle
+  template    String   @default("rest-api") // 👈 Exemple de valeur par défaut
+  database    String   @default("postgresql") // 👈 Exemple de valeur par défaut
+  auth        String   @default("jwt") // 👈 Exemple de valeur par défaut
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  
+  // Relation Many-to-One: Un projet appartient à un seul utilisateur
+  userId      String
+  user        User        @relation(fields: [userId], references: [id])
+  
+  // Relations One-to-Many: Un projet peut avoir plusieurs modèles, routes, etc.
+  models      Model[]
+  routes      Route[]
+  integrations Integration[]
+  options     ProjectOptions? // Relation One-to-One: Un projet a une seule configuration d'options
+}
+
+// --- Modèle pour les Modèles de données (entités) ---
+model Model {
+  id          String   @id @default(cuid())
+  name        String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Relation Many-to-One: Un modèle appartient à un seul projet
+  projectId   String
+  project     Project  @relation(fields: [projectId], references: [id])
+  
+  // Relation One-to-Many: Un modèle peut avoir plusieurs champs
+  fields      Field[]
+}
+
+// --- Modèle pour les Champs d'un modèle ---
+model Field {
+  id          String   @id @default(cuid())
+  name        String
+  type        String
+  required    Boolean
+  isUnique    Boolean
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Relation Many-to-One: Un champ appartient à un seul modèle
+  modelId     String
+  model       Model    @relation(fields: [modelId], references: [id])
+}
+
+// --- Modèle pour les Routes de l'API ---
+model Route {
+  id          String   @id @default(cuid())
+  method      String   // Ex: GET, POST, PUT, DELETE
+  path        String   // Ex: /users/:id
+  isProtected Boolean
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relation Many-to-One: Une route appartient à un seul projet
+  projectId   String
+  project     Project  @relation(fields: [projectId], references: [id])
+
+  // Relation pour lier la route à un modèle de données (si nécessaire)
+  modelName   String?
+}
+
+// --- Modèle pour les Intégrations ---
+model Integration {
+  id          String   @id @default(cuid())
+  name        String
+  apiKey      String
+  isEnabled   Boolean
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relation Many-to-One: Une intégration appartient à un seul projet
+  projectId   String
+  project     Project  @relation(fields: [projectId], references: [id])
+}
+
+// --- Modèle pour les Options Avancées ---
+model ProjectOptions {
+  id              String   @id @default(cuid())
+  authEnabled     Boolean
+  jwtExpiresIn    String?
+  cacheEnabled    Boolean
+  cacheTtl        Int?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  // Relation One-to-One: Une configuration d'options appartient à un seul projet
+  projectId       String   @unique // L'ID du projet est aussi la clé unique
+  project         Project  @relation(fields: [projectId], references: [id])
+}
